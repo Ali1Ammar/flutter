@@ -39,7 +39,12 @@ static constexpr const char* kBadSocs[] = {
     // https://github.com/flutter/flutter/issues/171992.
     "exynos9820",  //
     "exynos9825",  //
-    "rk30sdk"      // https://github.com/flutter/flutter/issues/183510
+    "rk30sdk",     // https://github.com/flutter/flutter/issues/183510
+    // Realtek RTD6748 TV SoC (Imagination PowerVR B-Series BXE-4-32): the
+    // Impeller Vulkan backend does not clear the framebuffer between frames,
+    // leaving stale/ghosted frames; the OpenGLES backend renders correctly.
+    // https://github.com/flutter/flutter/issues/189767
+    "rtd6748"      //
 };
 
 static bool IsDeviceEmulator() {
@@ -113,6 +118,15 @@ GetActualRenderingAPIForImpeller(
   }
 
   __system_property_get("ro.product.board", property);
+  if (IsKnownBadSOC(property)) {
+    FML_LOG(INFO)
+        << "Known bad Vulkan driver encountered, falling back to OpenGLES.";
+    return nullptr;
+  }
+
+  // Some SoCs (e.g. Realtek RTD67xx TV chips) do not report their identifier
+  // via ro.product.board, so also check ro.hardware.
+  __system_property_get("ro.hardware", property);
   if (IsKnownBadSOC(property)) {
     FML_LOG(INFO)
         << "Known bad Vulkan driver encountered, falling back to OpenGLES.";
